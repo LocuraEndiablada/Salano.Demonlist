@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <!-- Chosen Palette: Emerald Darkness (Deep Charcoal Black #050805, Emerald Green #22c55e, Dark Green #14532d, Neutral Gray #9ca3af) -->
+    <!-- Application Structure Plan: Aplicación web de página única (SPA) interactiva diseñada para la comunidad "Salano Demonlist" de Geometry Dash. Incluye: 1. Demonlist interactiva con acordeones desplegables por nivel, tarjetas personalizadas, indicador visual de dificultad (dibujado en Canvas CSS), enlaces a YouTube y generador de historias (Lore) por IA. 2. Ruleta Salano interactiva programada en HTML5 Canvas con física de giro, sistema de incremento del 1% por nivel, 3 skips, opción de rendición con resumen histórico y pantalla de victoria. 3. Tabla de Puntuación (Leaderboard) calculada automáticamente. 4. Top de Creadores dinámico. 5. Cuadrícula de Integrantes del grupo Salano. 6. Asistente flotante de Inteligencia Artificial integrado. -->
+    <!-- Visualization & Content Choices: Lista de Niveles -> Vista estructurada con acordeones y tarjetas estilizadas -> Canvas HTML5 para renderizar las caras demon (Easy, Medium, Hard, Insane, Extreme) evitando SVG -> Interacción JS para desplegar información. Ruleta -> HTML5 Canvas interactivo -> Renderizado circular de 32 sectores y física de animación. Tablas de clasificación -> Tablas HTML responsivas con cálculo dinámico en JS de puntos por dificultad y puesto. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Salano Demonlist</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        salano: {
+                            bg: '#050805',
+                            card: '#0d130d',
+                            border: '#1b2e1b',
+                            accent: '#22c55e',
+                            accentHover: '#16a34a',
+                            gold: '#eab308'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #050805;
+            color: #e5e7eb;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #050805;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #14532d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #22c55e;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-green-500/30 selection:text-green-200">
+
+    <!-- ENCABEZADO Y NAVEGACIÓN -->
+    <header class="sticky top-0 z-50 bg-[#050805]/95 backdrop-blur-md border-b border-green-900/40 shadow-lg">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row items-center justify-between py-4 gap-4">
+                
+                <!-- LOGO REDONDO ÁRBOL DE SALANO -->
+                <div class="flex items-center gap-3">
+                    <canvas id="logoCanvas" width="48" height="48" class="rounded-full border-2 border-green-500 shadow-[0_0_12px_rgba(34,197,94,0.4)] bg-gray-950"></canvas>
+                    <div>
+                        <h1 class="text-2xl font-black tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-green-400 via-emerald-500 to-green-600">
+                            SALANO
+                        </h1>
+                        <p class="text-[10px] uppercase tracking-[0.25em] text-gray-400 font-bold -mt-1">Demonlist</p>
+                    </div>
+                </div>
+
+                <!-- MENÚ DE PESTAÑAS -->
+                <nav class="flex flex-wrap justify-center gap-1 bg-gray-950/80 p-1.5 rounded-xl border border-gray-800 text-sm font-medium">
+                    <button onclick="switchTab('list')" id="nav-list" class="px-4 py-2 rounded-lg transition-all flex items-center gap-2 text-green-400 bg-green-950/50 border border-green-800/50 shadow-sm">
+                        <span>▶</span> Demonlist
+                    </button>
+                    <button onclick="switchTab('roulette')" id="nav-roulette" class="px-4 py-2 rounded-lg transition-all flex items-center gap-2 text-gray-400 hover:text-gray-200 hover:bg-gray-900">
+                        <span>🎯</span> Ruleta
+                    </button>
+                    <button onclick="switchTab('points')" id="nav-points" class="px-4 py-2 rounded-lg transition-all flex items-center gap-2 text-gray-400 hover:text-gray-200 hover:bg-gray-900">
+                        <span>🏆</span> Puntuación
+                    </button>
+                    <button onclick="switchTab('creators')" id="nav-creators" class="px-4 py-2 rounded-lg transition-all flex items-center gap-2 text-gray-400 hover:text-gray-200 hover:bg-gray-900">
+                        <span>✏️</span> Top Creadores
+                    </button>
+                    <button onclick="switchTab('members')" id="nav-members" class="px-4 py-2 rounded-lg transition-all flex items-center gap-2 text-gray-400 hover:text-gray-200 hover:bg-gray-900">
+                        <span>👥</span> Integrantes
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- CONTENIDO PRINCIPAL -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+
+        <!-- INTRODUCCIÓN CONTEXTUAL -->
+        <section id="section-intro" class="mb-8 p-6 bg-gradient-to-r from-gray-950 via-green-950/20 to-gray-950 rounded-2xl border border-green-900/30 text-center">
+            <h2 class="text-2xl font-bold text-white mb-2">Bienvenido a la Salano Demonlist</h2>
+            <p class="text-gray-300 text-sm max-w-3xl mx-auto leading-relaxed">
+                Esta plataforma interactiva reúne y clasifica los desafíos más difíciles de Geometry Dash creados y superados por el grupo <strong>Salano</strong>. Explora la lista de niveles con sus respectivas dificultades oficiales, prueba tus habilidades en la Ruleta Salano de avance progresivo, o consulta las tablas de clasificación de jugadores y creadores en tiempo real.
+            </p>
+        </section>
+
+        <!-- PESTAÑA 1: DEMONLIST -->
+        <section id="tab-list" class="space-y-4">
+            <div class="flex flex-col sm:flex-row justify-between items-center bg-gray-950 p-4 rounded-xl border border-gray-800 gap-4 mb-6">
+                <div>
+                    <h3 class="text-lg font-bold text-white">Top Niveles Salano</h3>
+                    <p class="text-xs text-gray-400">Actualmente hay <span id="total-levels-count" class="text-green-400 font-bold">32</span> niveles clasificados del #1 al #32.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <input type="text" id="search-input" oninput="renderLevels()" placeholder="Buscar nivel o creador..." class="bg-gray-900 border border-gray-700 text-xs text-white px-3 py-2 rounded-lg focus:outline-none focus:border-green-500 w-48 sm:w-64">
+                </div>
+            </div>
+
+            <div id="levels-container" class="space-y-3">
+                <!-- Se puebla dinámicamente -->
+            </div>
+        </section>
+
+        <!-- PESTAÑA 2: RULETA SALANO -->
+        <section id="tab-roulette" class="hidden">
+            <div class="bg-gray-950/90 rounded-2xl border border-green-900/50 p-6 shadow-2xl max-w-3xl mx-auto text-center">
+                <h2 class="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-green-400 to-emerald-500 flex items-center justify-center gap-2">
+                    🔄 Ruleta Salano
+                </h2>
+                <p class="text-gray-400 text-sm mt-2">
+                    Gira la ruleta para obtener un nivel aleatorio. Tu objetivo es lograr el porcentaje acumulativo indicado: por cada nivel que avances, debes sumar 1% más (<span class="text-green-400 font-bold">Nivel 1 = 1%, Nivel 2 = 2%, etc.</span>).
+                </p>
+
+                <div class="flex justify-center gap-6 my-6">
+                    <div class="bg-gray-900 px-4 py-2 rounded-xl border border-gray-800 text-sm">
+                        <span class="text-gray-400">Progreso Necesario:</span> <span id="roulette-step" class="text-green-400 font-bold text-lg">1%</span>
+                    </div>
+                    <div class="bg-gray-900 px-4 py-2 rounded-xl border border-gray-800 text-sm">
+                        <span class="text-gray-400">Skips Restantes:</span> <span id="roulette-skips" class="text-yellow-400 font-bold text-lg">3 / 3</span>
+                    </div>
+                </div>
+
+                <!-- CONTENEDOR DE LA RULETA EN CANVAS -->
+                <div id="roulette-game-area" class="relative my-6">
+                    <div class="relative w-72 h-72 sm:w-80 sm:h-80 mx-auto">
+                        <!-- Flecha indicadora superior -->
+                        <div class="absolute -top-3 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[10px] border-l-transparent border-r-[10px] border-r-transparent border-t-[20px] border-t-green-400 drop-shadow-[0_0_8px_rgba(34,197,94,0.8)]"></div>
+                        <canvas id="wheelCanvas" width="320" height="320" class="w-full h-full rounded-full border-4 border-green-600/80 shadow-[0_0_25px_rgba(34,197,94,0.3)]"></canvas>
+                    </div>
+
+                    <div id="roulette-controls" class="mt-6">
+                        <button id="spin-btn" onclick="spinRoulette()" class="px-8 py-3.5 bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-500 hover:to-emerald-500 text-white font-black text-lg rounded-xl shadow-[0_0_20px_rgba(34,197,94,0.4)] transition-all transform active:scale-95">
+                            ¡Girar Ruleta!
+                        </button>
+                    </div>
+
+                    <!-- TARJETA DE RESULTADO SELECCIONADO -->
+                    <div id="roulette-result" class="hidden mt-6 p-6 bg-gray-900 rounded-xl border border-green-500/50 text-center animate-fade-in">
+                        <span class="text-xs uppercase tracking-widest text-green-400 font-bold">Nivel Obtenido</span>
+                        <h3 id="result-title" class="text-2xl font-black text-white mt-1">#1 - Level Name</h3>
+                        <p id="result-id" class="text-xs text-blue-400 font-mono mt-1">Level ID: 123456</p>
+                        <p class="text-sm text-gray-300 mt-3">Debes alcanzar o superar el <span id="result-target-pct" class="text-green-400 font-bold">1%</span> en este nivel.</p>
+
+                        <div class="flex flex-wrap justify-center gap-3 mt-5">
+                            <button onclick="handleRouletteAction('completed')" class="px-5 py-2.5 bg-green-600 hover:bg-green-500 text-white font-bold text-sm rounded-lg shadow-md transition-colors">
+                                ✅ ¡Completado / Superado!
+                            </button>
+                            <button id="skip-btn" onclick="handleRouletteAction('skipped')" class="px-5 py-2.5 bg-yellow-600 hover:bg-yellow-500 text-white font-bold text-sm rounded-lg shadow-md transition-colors">
+                                ⏭️ Saltar Nivel (<span id="skip-count-btn">3</span>)
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 border-t border-gray-800 pt-4">
+                        <button onclick="surrenderRoulette()" class="px-4 py-2 bg-red-900/30 hover:bg-red-900/50 text-red-400 border border-red-900/50 rounded-lg text-xs font-semibold transition-colors">
+                            🏳️ Rendirse y ver historial
+                        </button>
+                    </div>
+                </div>
+
+                <!-- PANTALLA DE RESUMEN DE RENDICIÓN O VICTORIA -->
+                <div id="roulette-summary" class="hidden space-y-6 text-left border-t border-gray-800 pt-6">
+                    <div id="summary-header" class="p-4 rounded-xl text-center"></div>
+                    <div>
+                        <h4 class="font-bold text-white text-sm mb-3">Historial de Niveles en esta Sesión:</h4>
+                        <div id="summary-history-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+                    </div>
+                    <div id="summary-remaining" class="hidden">
+                        <h4 class="font-bold text-gray-400 text-xs mb-2">Niveles que faltaban por salir:</h4>
+                        <div id="summary-remaining-list" class="flex flex-wrap gap-1.5 p-3 bg-gray-900 rounded-lg text-xs text-gray-400"></div>
+                    </div>
+                    <div class="text-center pt-2">
+                        <button onclick="resetRoulette()" class="px-6 py-2.5 bg-green-600 hover:bg-green-500 text-white font-bold text-sm rounded-xl shadow-lg transition-colors">
+                            🔄 Reiniciar Ruleta
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- PESTAÑA 3: PUNTUACIÓN (LEADERBOARD) -->
+        <section id="tab-points" class="hidden space-y-6">
+            <div class="text-center max-w-2xl mx-auto">
+                <h2 class="text-2xl font-bold text-white flex items-center justify-center gap-2">
+                    🏆 Tabla de Puntuación
+                </h2>
+                <p class="text-gray-400 text-xs mt-1">
+                    Puntos otorgados según el rango del nivel y su dificultad (Extreme, Insane, Hard, Medium, Easy) al ser verificado o completado.
+                </p>
+            </div>
+
+            <div class="bg-gray-950 rounded-xl border border-gray-800 overflow-hidden shadow-xl">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-900 text-gray-400 text-xs uppercase tracking-wider border-b border-gray-800">
+                            <th class="p-4 w-16 text-center font-semibold">#</th>
+                            <th class="p-4 font-semibold">Jugador</th>
+                            <th class="p-4 text-center font-semibold">Niveles Verificados / Completados</th>
+                            <th class="p-4 text-right font-semibold">Puntos Totales</th>
+                        </tr>
+                    </thead>
+                    <tbody id="leaderboard-body" class="divide-y divide-gray-800/60 text-sm">
+                        <!-- Carga dinámica -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- PESTAÑA 4: TOP CREADORES -->
+        <section id="tab-creators" class="hidden space-y-6">
+            <div class="text-center max-w-2xl mx-auto">
+                <h2 class="text-2xl font-bold text-white flex items-center justify-center gap-2">
+                    ✏️ Top Creadores
+                </h2>
+                <p class="text-gray-400 text-xs mt-1">
+                    Miembros de Salano con mayor cantidad de aportes en la Demonlist (incluye colaboraciones).
+                </p>
+            </div>
+
+            <div class="bg-gray-950 rounded-xl border border-gray-800 overflow-hidden shadow-xl max-w-3xl mx-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-gray-900 text-gray-400 text-xs uppercase tracking-wider border-b border-gray-800">
+                            <th class="p-4 w-16 text-center font-semibold">#</th>
+                            <th class="p-4 font-semibold">Creador</th>
+                            <th class="p-4 text-right font-semibold">Niveles Creados</th>
+                        </tr>
+                    </thead>
+                    <tbody id="creators-body" class="divide-y divide-gray-800/60 text-sm">
+                        <!-- Carga dinámica -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- PESTAÑA 5: INTEGRANTES DEL GRUPO -->
+        <section id="tab-members" class="hidden space-y-6">
+            <div class="text-center max-w-2xl mx-auto mb-8">
+                <h2 class="text-2xl font-bold text-white flex items-center justify-center gap-2">
+                    👥 Grupo Salano
+                </h2>
+                <p class="text-gray-400 text-xs mt-1">Los 14 miembros oficiales que forman parte de nuestro equipo.</p>
+            </div>
+
+            <div id="members-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+                <!-- Carga dinámica -->
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ASISTENTE CHATBOT FLOJANTE IA -->
+    <div class="fixed bottom-6 right-6 z-50">
+        <button onclick="toggleChat()" id="chat-toggle-btn" class="w-14 h-14 bg-green-600 hover:bg-green-500 text-white rounded-full shadow-[0_0_20px_rgba(34,197,94,0.5)] flex items-center justify-center text-xl transition-transform hover:scale-105">
+            💬
+        </button>
+
+        <div id="chat-modal" class="hidden fixed bottom-24 right-6 w-80 sm:w-96 bg-gray-950 border border-green-900/80 rounded-2xl shadow-2xl overflow-hidden flex flex-col h-96">
+            <div class="bg-gray-900 p-3.5 border-b border-gray-800 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <span class="text-green-400 font-bold">🤖 Asistente Salano IA</span>
+                </div>
+                <button onclick="toggleChat()" class="text-gray-400 hover:text-white text-sm font-bold px-2">✕</button>
+            </div>
+            
+            <div id="chat-messages" class="flex-1 p-3 overflow-y-auto space-y-3 text-xs bg-gray-950/50">
+                <div class="bg-gray-900 border border-gray-800 text-gray-300 p-3 rounded-xl rounded-bl-none max-w-[88%]">
+                    ¡Hola! Soy la IA de la Salano Demonlist. Pregúntame sobre los niveles, los jugadores top o los integrantes del grupo.
+                </div>
+            </div>
+
+            <div class="p-2.5 bg-gray-900 border-t border-gray-800 flex gap-2">
+                <input type="text" id="chat-input" onkeydown="if(event.key==='Enter') sendChatMessage()" placeholder="Pregunta algo sobre la Demonlist..." class="flex-1 bg-gray-950 text-white text-xs px-3 py-2 rounded-lg border border-gray-700 focus:outline-none focus:border-green-500">
+                <button onclick="sendChatMessage()" class="bg-green-600 hover:bg-green-500 text-white px-3 py-2 rounded-lg text-xs font-bold transition-colors">
+                    Enviar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- PIE DE PÁGINA -->
+    <footer class="bg-[#030503] border-t border-gray-900 py-6 text-center text-xs text-gray-500">
+        <p>© 2026 Salano Demonlist — Creado para la comunidad de Geometry Dash</p>
+    </footer>
+
+    <!-- LÓGICA JAVASCRIPT PRINCIPAL -->
+    <script>
+        // ==========================================
+        // BASE DE DATOS DE LA SALANO DEMONLIST
+        // ==========================================
+        const GROUP_MEMBERS = [
+            { name: "L0qra", role: "Creador / Jugador" },
+            { name: "AnormalNPC", role: "Creador / Jugador" },
+            { name: "zCubical", role: "Miembro" },
+            { name: "Kowa", role: "Miembro" },
+            { name: "Wox", role: "Creador / Jugador" },
+            { name: "Quantum Processing", role: "Creador" },
+            { name: "Braker", role: "Creador" },
+            { name: "Kaula", role: "Creador" },
+            { name: "Luz", role: "Fundador / Creador" },
+            { name: "Park", role: "Creador" },
+            { name: "Moicho", role: "Miembro" },
+            { name: "Nebula", role: "Creador" },
+            { name: "Leaffy", role: "Miembro" },
+            { name: "Maru", role: "Miembro" }
+        ];
+
+        const BASE_POINTS = {
+            EXTREME_DEMON: 1000,
+            INSANE_DEMON: 400,
+            HARD_DEMON: 200,
+            MEDIUM_DEMON: 100,
+            EASY_DEMON: 50
+        };
+
+        const LEVELS_DATA = [
+            { name: "Bunnydeath", creators: ["Luz231"], song: "Geometry Dash Custom Song", levelId: "137121169", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "", victors: [] },
+            { name: "The Hell Symphony", creators: ["L0qra"], song: "Geometry Dash Custom Song", levelId: "107823058", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "Rt1u0441hh0", victors: [] },
+            { name: "Weakness", creators: ["Luz231"], song: "Geometry Dash Custom Song", levelId: "79451311", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "b6AhBY5c1Ak", victors: [] },
+            { name: "ARCHANGEL", creators: ["Luz231"], song: "Geometry Dash Custom Song", levelId: "136139417", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "07BJN1c4VSM", victors: [] },
+            { name: "The Hell Symphony", creators: ["nebula"], song: "Geometry Dash Custom Song", levelId: "88043718", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "eRTjROkazrw", victors: [] },
+            { name: "ian sepulveda", creators: ["Braker", "KaulaPGNDM"], song: "Geometry Dash Custom Song", levelId: "134848340", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "", victors: [] },
+            { name: "Arachnophobia", creators: ["KaulaPGNDM"], song: "Geometry Dash Custom Song", levelId: "146327275", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "", victors: [] },
+            { name: "Time McGill", creators: ["L0qra", "nebula", "wox", "Luz231", "Park", "AnormalNPC"], song: "Geometry Dash Custom Song", levelId: "146587479", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "BPOHKgwFOSA", victors: [] },
+            { name: "The Hell Holocaust", creators: ["wox", "L0qra", "Quantum Processing", "nebula", "Park"], song: "Geometry Dash Custom Song", levelId: "146376794", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "", victors: [] },
+            { name: "kiubert", creators: ["L0qra"], song: "Geometry Dash Custom Song", levelId: "146543328", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "", victors: [] },
+            { name: "The Hell Parish", creators: ["SlowerZ", "L0qra"], song: "Geometry Dash Custom Song", levelId: "135245708", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "", victors: [] },
+            { name: "L0qra Party", creators: ["L0qra"], song: "Geometry Dash Custom Song", levelId: "146440261", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "", victors: [] },
+            { name: "Self Care", creators: ["Luz231"], song: "Geometry Dash Custom Song", levelId: "81345618", verifier: "woi", difficulty: "EXTREME_DEMON", youtubeId: "tubJZ0P7s1k", victors: [] },
+            { name: "Own Love", creators: ["wox"], song: "Geometry Dash Custom Song", levelId: "86168835", verifier: "wox", difficulty: "EXTREME_DEMON", youtubeId: "0j0QCZkdDw8", victors: [] },
+            { name: "Cross", creators: ["wox"], song: "Geometry Dash Custom Song", levelId: "131992830", verifier: "", difficulty: "EXTREME_DEMON", youtubeId: "", victors: [] },
+            { name: "Auroral Shade", creators: ["wox"], song: "Geometry Dash Custom Song", levelId: "88917125", verifier: "wox", difficulty: "EXTREME_DEMON", youtubeId: "ozJwZ7Ho_30", victors: [] },
+            { name: "Bedroom Community", creators: ["Luz231"], song: "Geometry Dash Custom Song", levelId: "83428220", verifier: "Luz231", difficulty: "EXTREME_DEMON", youtubeId: "GgzBmMN8FQ4", victors: [] },
+            { name: "Old Femboy Temple", creators: ["L0qra"], song: "Geometry Dash Custom Song", levelId: "115515425", verifier: "L0qra", difficulty: "EXTREME_DEMON", youtubeId: "", victors: [] },
+            { name: "GreeN City", creators: ["Braker"], song: "Geometry Dash Custom Song", levelId: "109763588", verifier: "Luz231", difficulty: "INSANE_DEMON", youtubeId: "", victors: [] },
+            { name: "Femboy Temple", creators: ["L0qra"], song: "Geometry Dash Custom Song", levelId: "107242147", verifier: "L0qra", difficulty: "INSANE_DEMON", youtubeId: "", victors: [] },
+            { name: "Nightly Gatherings", creators: ["Luz231"], song: "Geometry Dash Custom Song", levelId: "87143005", verifier: "Luz231", difficulty: "INSANE_DEMON", youtubeId: "5SvqOAYnh0Q", victors: [] },
+            { name: "diabolik adventure", creators: ["Luz231"], song: "Geometry Dash Custom Song", levelId: "88753721", verifier: "Luz231", difficulty: "INSANE_DEMON", youtubeId: "KHk4HGilRn0", victors: [] },
+            { name: "Kid A", creators: ["AnormalNPC"], song: "Geometry Dash Custom Song", levelId: "85585323", verifier: "wox", difficulty: "INSANE_DEMON", youtubeId: "", victors: [] },
+            { name: "The Sigma Viernes", creators: ["AnormalNPC"], song: "Geometry Dash Custom Song", levelId: "96854487", verifier: "", difficulty: "HARD_DEMON", youtubeId: "", victors: [] },
+            { name: "Sigma Satanic Viernes", creators: ["AnormalNPC"], song: "Geometry Dash Custom Song", levelId: "82848171", verifier: "", difficulty: "HARD_DEMON", youtubeId: "", victors: [] },
+            { name: "Super Fire Aura", creators: ["L0qra"], song: "Geometry Dash Custom Song", levelId: "147059328", verifier: "L0qra", difficulty: "HARD_DEMON", youtubeId: "", victors: [] },
+            { name: "Little Girl", creators: ["AnormalNPC"], song: "Geometry Dash Custom Song", levelId: "79085959", verifier: "", difficulty: "HARD_DEMON", youtubeId: "", victors: [] },
+            { name: "Dark Rose", creators: ["AnormalNPC"], song: "Geometry Dash Custom Song", levelId: "99591101", verifier: "AnormalNPC", difficulty: "HARD_DEMON", youtubeId: "", victors: [] },
+            { name: "The hell Nih", creators: ["wox", "L0qra", "Quantum Processing", "Park"], song: "Geometry Dash Custom Song", levelId: "120106622", verifier: "wox", difficulty: "HARD_DEMON", youtubeId: "", victors: [] },
+            { name: "Buttercup", creators: ["Luz231"], song: "Geometry Dash Custom Song", levelId: "69206881", verifier: "Luz231", difficulty: "MEDIUM_DEMON", youtubeId: "4Fo-UckjQzo", victors: [] },
+            { name: "Face The Reality", creators: ["Luz231"], song: "Geometry Dash Custom Song", levelId: "78301276", verifier: "Luz231", difficulty: "MEDIUM_DEMON", youtubeId: "an8Mix1cG9k", victors: [] },
+            { name: "Kykio", creators: ["L0qra"], song: "Geometry Dash Custom Song", levelId: "145170325", verifier: "L0qra", difficulty: "EASY_DEMON", youtubeId: "", victors: [] }
+        ];
+
+        // Dificultades con colores y configuración de dibujo Canvas
+        const DIFFICULTY_CONFIG = {
+            EASY_DEMON: { name: 'Easy Demon', color: '#4ade80', bgClass: 'bg-green-950/40', borderClass: 'border-green-500' },
+            MEDIUM_DEMON: { name: 'Medium Demon', color: '#facc15', bgClass: 'bg-yellow-950/40', borderClass: 'border-yellow-500' },
+            HARD_DEMON: { name: 'Hard Demon', color: '#fb923c', bgClass: 'bg-orange-950/40', borderClass: 'border-orange-500' },
+            INSANE_DEMON: { name: 'Insane Demon', color: '#f87171', bgClass: 'bg-red-950/40', borderClass: 'border-red-500' },
+            EXTREME_DEMON: { name: 'Extreme Demon', color: '#dc2626', bgClass: 'bg-red-950/70', borderClass: 'border-red-600' }
+        };
+
+        // ==========================================
+        // FUNCIONES DE DIBUJO EN CANVAS (SIN SVG)
+        // ==========================================
+        function drawTreeLogo() {
+            const canvas = document.getElementById('logoCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.clearRect(0, 0, 48, 48);
+
+            // Tronco
+            ctx.fillStyle = '#166534';
+            ctx.fillRect(21, 28, 6, 14);
+
+            // Copas concéntricas estilo árbol moderno
+            ctx.fillStyle = '#22c55e';
+            ctx.beginPath();
+            ctx.arc(24, 20, 12, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#16a34a';
+            ctx.beginPath();
+            ctx.arc(18, 23, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#15803d';
+            ctx.beginPath();
+            ctx.arc(30, 23, 8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Texto SD
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '900 12px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('SD', 24, 24);
+        }
+
+        function createDemonFaceCanvas(difficultyKey) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 40;
+            canvas.height = 40;
+            const ctx = canvas.getContext('2d');
+            const conf = DIFFICULTY_CONFIG[difficultyKey] || DIFFICULTY_CONFIG.EXTREME_DEMON;
+
+            // Fondo de la cara demon
+            ctx.fillStyle = conf.color;
+            ctx.beginPath();
+            ctx.arc(20, 20, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#000000';
+            ctx.stroke();
+
+            // Cuernos para Extreme / Insane
+            if (difficultyKey === 'EXTREME_DEMON' || difficultyKey === 'INSANE_DEMON') {
+                ctx.fillStyle = '#991b1b';
+                ctx.beginPath();
+                ctx.moveTo(8, 12); ctx.lineTo(2, 2); ctx.lineTo(14, 8); ctx.closePath(); ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(32, 12); ctx.lineTo(38, 2); ctx.lineTo(26, 8); ctx.closePath(); ctx.fill();
+            }
+
+            // Ojos
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.arc(14, 16, 3, 0, Math.PI * 2);
+            ctx.arc(26, 16, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Cejas agresivas
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#000000';
+            ctx.beginPath();
+            ctx.moveTo(10, 12); ctx.lineTo(18, 15);
+            ctx.moveTo(30, 12); ctx.lineTo(22, 15);
+            ctx.stroke();
+
+            // Boca demoníaca
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(13, 23, 14, 5);
+
+            // Dientes pequeños
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(15, 23, 3, 2);
+            ctx.fillRect(22, 23, 3, 2);
+
+            return canvas;
+        }
+
+        // ==========================================
+        // CÁLCULOS Y RENDERIZADO DE VISTAS
+        // ==========================================
+        function calculatePoints(rank, difficulty) {
+            const base = BASE_POINTS[difficulty] || 0;
+            const multiplier = Math.max(0.1, 1 - (rank - 1) * 0.02);
+            return Math.round(base * multiplier);
+        }
+
+        function renderLevels() {
+            const container = document.getElementById('levels-container');
+            const searchVal = document.getElementById('search-input').value.toLowerCase();
+            container.innerHTML = '';
+
+            LEVELS_DATA.forEach((level, index) => {
+                const rank = index + 1;
+                const creatorsText = level.creators.join(" & ");
+                
+                if (searchVal && !level.name.toLowerCase().includes(searchVal) && !creatorsText.toLowerCase().includes(searchVal)) {
+                    return;
+                }
+
+                const diffConf = DIFFICULTY_CONFIG[level.difficulty] || DIFFICULTY_CONFIG.EXTREME_DEMON;
+                const points = calculatePoints(rank, level.difficulty);
+
+                const card = document.createElement('div');
+                card.className = 'rounded-xl overflow-hidden border border-gray-800 bg-gray-900/80 hover:border-green-500/50 transition-all shadow-md';
+
+                const header = document.createElement('div');
+                header.className = 'flex items-center p-4 cursor-pointer hover:bg-gray-800/60 transition-colors gap-4';
+                header.onclick = () => {
+                    const body = document.getElementById(`level-body-${rank}`);
+                    body.classList.toggle('hidden');
+                };
+
+                // Icono de dificultad generado en Canvas
+                const iconCanvas = createDemonFaceCanvas(level.difficulty);
+                iconCanvas.className = 'w-10 h-10 flex-shrink-0';
+
+                header.innerHTML = `
+                    <div class="flex items-center gap-3">
+                        <div id="icon-holder-${rank}"></div>
+                        <div class="w-10 h-10 flex items-center justify-center font-black text-xl text-gray-300 bg-gray-950 rounded-lg border border-gray-800">
+                            #${rank}
+                        </div>
+                    </div>
+                    <div class="flex-grow">
+                        <h2 class="text-xl font-bold text-white tracking-wide">${level.name}</h2>
+                        <p class="text-xs text-gray-400">por <span class="text-green-400 font-semibold">${creatorsText}</span></p>
+                    </div>
+                    <div class="text-right hidden sm:block">
+                        <p class="font-bold text-sm" style="color: ${diffConf.color}">${diffConf.name}</p>
+                        <p class="text-[11px] text-gray-400">Puntos: ${points}</p>
+                    </div>
+                    <div class="text-green-400 font-bold text-lg">▼</div>
+                `;
+
+                const body = document.createElement('div');
+                body.id = `level-body-${rank}`;
+                body.className = 'hidden p-5 bg-gray-950 border-t border-gray-800 grid grid-cols-1 md:grid-cols-2 gap-6 text-xs';
+
+                const ytBtn = level.youtubeId ? `
+                    <a href="https://www.youtube.com/watch?v=${level.youtubeId}" target="_blank" class="inline-flex items-center justify-center w-full mt-2 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 px-4 rounded-lg transition-colors">
+                        ▶ Ver Verificación en YouTube
+                    </a>
+                ` : '';
+
+                body.innerHTML = `
+                    <div class="space-y-3">
+                        <div>
+                            <p class="font-semibold text-gray-500 uppercase">Canción</p>
+                            <p class="text-gray-200 text-sm font-medium">${level.song}</p>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-gray-500 uppercase">Level ID</p>
+                            <p class="text-blue-400 text-sm font-mono">${level.levelId}</p>
+                        </div>
+                        <div>
+                            <p class="font-semibold text-gray-500 uppercase">Verificador</p>
+                            <p class="text-gray-200 text-sm">${level.verifier ? level.verifier : '<span class="text-gray-600 italic">Sin verificar</span>'}</p>
+                        </div>
+                        <div class="pt-2">
+                            <button onclick="generateLore('${level.name}', '${diffConf.name}', '${creatorsText}', ${rank})" class="px-3 py-1.5 rounded-lg bg-purple-950/40 border border-purple-800/50 text-purple-300 font-semibold hover:bg-purple-900/50 transition-colors">
+                                ✨ Generar Lore con IA
+                            </button>
+                            <p id="lore-text-${rank}" class="mt-2 text-gray-300 italic text-xs leading-relaxed hidden border-l-2 border-purple-500 pl-2"></p>
+                        </div>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <p class="font-semibold text-gray-500 uppercase mb-1">Victors (${level.victors.length})</p>
+                            <div class="flex flex-wrap gap-1.5">
+                                ${level.victors.length > 0 ? level.victors.map(v => `<span class="bg-gray-800 text-gray-300 px-2.5 py-0.5 rounded-full text-[11px] border border-gray-700">${v}</span>`).join('') : '<span class="text-gray-600 italic">Aún no hay victors.</span>'}
+                            </div>
+                        </div>
+                        ${ytBtn}
+                    </div>
+                `;
+
+                card.appendChild(header);
+                card.appendChild(body);
+                container.appendChild(card);
+
+                // Insertar el Canvas generado en la cabecera
+                document.getElementById(`icon-holder-${rank}`).appendChild(iconCanvas);
+            });
+        }
+
+        function renderLeaderboards() {
+            const playersMap = {};
+            const creatorsMap = {};
+
+            LEVELS_DATA.forEach((level, index) => {
+                const rank = index + 1;
+                const points = calculatePoints(rank, level.difficulty);
+
+                if (level.verifier && level.verifier.trim() !== "") {
+                    if (!playersMap[level.verifier]) playersMap[level.verifier] = { name: level.verifier, points: 0, count: 0 };
+                    playersMap[level.verifier].points += points;
+                    playersMap[level.verifier].count += 1;
+                }
+
+                if (Array.isArray(level.victors)) {
+                    level.victors.forEach(v => {
+                        if (!playersMap[v]) playersMap[v] = { name: v, points: 0, count: 0 };
+                        playersMap[v].points += points;
+                        playersMap[v].count += 1;
+                    });
+                }
+
+                if (Array.isArray(level.creators)) {
+                    level.creators.forEach(c => {
+                        if (!creatorsMap[c]) creatorsMap[c] = { name: c, count: 0 };
+                        creatorsMap[c].count += 1;
+                    });
+                }
+            });
+
+            const sortedPlayers = Object.values(playersMap).sort((a, b) => b.points - a.points);
+            const sortedCreators = Object.values(creatorsMap).sort((a, b) => b.count - a.count);
+
+            // Renderizar Puntuación
+            const pBody = document.getElementById('leaderboard-body');
+            pBody.innerHTML = sortedPlayers.length > 0 ? sortedPlayers.map((p, i) => `
+                <tr class="hover:bg-gray-900/40 transition-colors">
+                    <td class="p-4 text-center font-bold ${i===0?'text-yellow-400':i===1?'text-gray-300':i===2?'text-amber-600':'text-gray-500'}">${i+1}</td>
+                    <td class="p-4 font-bold text-white">${p.name}</td>
+                    <td class="p-4 text-center text-gray-400">${p.count}</td>
+                    <td class="p-4 text-right font-black text-green-400">${p.points}</td>
+                </tr>
+            `).join('') : `<tr><td colSpan="4" class="p-6 text-center text-gray-500">Aún no hay datos registrado.</td></tr>`;
+
+            // Renderizar Creadores
+            const cBody = document.getElementById('creators-body');
+            cBody.innerHTML = sortedCreators.length > 0 ? sortedCreators.map((c, i) => `
+                <tr class="hover:bg-gray-900/40 transition-colors">
+                    <td class="p-4 text-center font-bold text-gray-500">${i+1}</td>
+                    <td class="p-4 font-bold text-white">${c.name}</td>
+                    <td class="p-4 text-right font-black text-blue-400">${c.count}</td>
+                </tr>
+            `).join('') : `<tr><td colSpan="3" class="p-6 text-center text-gray-500">Sin creadores registrado.</td></tr>`;
+        }
+
+        function renderMembers() {
+            const grid = document.getElementById('members-grid');
+            grid.innerHTML = GROUP_MEMBERS.map(m => `
+                <div class="bg-gray-900/90 rounded-xl p-5 border border-gray-800 text-center hover:border-green-500/40 transition-all hover:-translate-y-1 shadow-md">
+                    <div class="w-14 h-14 mx-auto bg-gray-950 rounded-full flex items-center justify-center mb-3 border border-green-500/30 text-2xl">
+                        👤
+                    </div>
+                    <h3 class="text-base font-bold text-white mb-1">${m.name}</h3>
+                    <span class="inline-block px-2.5 py-0.5 bg-green-950 text-green-400 text-[10px] rounded-full font-semibold border border-green-800/40">
+                        ${m.role}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        // Lore simulado
+        function generateLore(name, difficulty, creators, rank) {
+            const loreElem = document.getElementById(`lore-text-${rank}`);
+            loreElem.classList.remove('hidden');
+            loreElem.innerHTML = 'Generando historia...';
+            setTimeout(() => {
+                loreElem.innerHTML = `"${name} es una leyendaforjada en las sombras por ${creators}. Clasificado como ${difficulty}, este desafío pone a prueba la precisión extrema de cualquier jugador que intente superarlo."`;
+            }, 600);
+        }
+
+        // ==========================================
+        // RULETA SALANO CON CANVAS
+        // ==========================================
+        let availableRanks = Array.from({ length: 32 }, (_, i) => i + 1);
+        let currentStep = 1;
+        let skipsLeft = 3;
+        let rouletteHistory = [];
+        let selectedRank = null;
+        let isSpinning = false;
+        let currentAngle = 0;
+
+        function drawWheel() {
+            const canvas = document.getElementById('wheelCanvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const numSegments = availableRanks.length;
+            const radius = canvas.width / 2;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            if (numSegments === 0) {
+                ctx.fillStyle = '#111827';
+                ctx.beginPath();
+                ctx.arc(radius, radius, radius - 2, 0, Math.PI * 2);
+                ctx.fill();
+                return;
+            }
+
+            const angleStep = (Math.PI * 2) / numSegments;
+
+            for (let i = 0; i < numSegments; i++) {
+                const angle = currentAngle + i * angleStep;
+                ctx.fillStyle = i % 2 === 0 ? '#0d1f12' : '#051107';
+                ctx.beginPath();
+                ctx.moveTo(radius, radius);
+                ctx.arc(radius, radius, radius - 2, angle, angle + angleStep);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = '#166534';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+
+                // Texto del rango
+                ctx.save();
+                ctx.translate(radius, radius);
+                ctx.rotate(angle + angleStep / 2);
+                ctx.fillStyle = '#4ade80';
+                ctx.font = 'bold 11px sans-serif';
+                ctx.textAlign = 'right';
+                ctx.fillText(`#${availableRanks[i]}`, radius - 15, 4);
+                ctx.restore();
+            }
+
+            // Centro
+            ctx.fillStyle = '#050805';
+            ctx.beginPath();
+            ctx.arc(radius, radius, 24, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#22c55e';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+        }
+
+        function spinRoulette() {
+            if (isSpinning || availableRanks.length === 0) return;
+            isSpinning = true;
+            document.getElementById('roulette-result').classList.add('hidden');
+            document.getElementById('spin-btn').disabled = true;
+
+            const spinAngle = Math.PI * 2 * 5 + Math.random() * Math.PI * 2;
+            const startAngle = currentAngle;
+            const duration = 3000;
+            const startTime = performance.now();
+
+            function animate(currentTime) {
+                const elapsed = currentTime - startTime;
+                if (elapsed < duration) {
+                    const progress = elapsed / duration;
+                    const easeOut = 1 - Math.pow(1 - progress, 3);
+                    currentAngle = startAngle + spinAngle * easeOut;
+                    drawWheel();
+                    requestAnimationFrame(animate);
+                } else {
+                    currentAngle = startAngle + spinAngle;
+                    drawWheel();
+                    isSpinning = false;
+                    document.getElementById('spin-btn').disabled = false;
+
+                    // Determinar índice ganador
+                    const numSegments = availableRanks.length;
+                    const angleStep = (Math.PI * 2) / numSegments;
+                    const normalizedAngle = (Math.PI * 2.5 - (currentAngle % (Math.PI * 2))) % (Math.PI * 2);
+                    const winnerIndex = Math.floor((normalizedAngle < 0 ? normalizedAngle + Math.PI * 2 : normalizedAngle) / angleStep) % numSegments;
+
+                    selectedRank = availableRanks[winnerIndex];
+                    showRouletteResult(selectedRank);
+                }
+            }
+            requestAnimationFrame(animate);
+        }
+
+        function showRouletteResult(rank) {
+            const levelObj = LEVELS_DATA[rank - 1];
+            document.getElementById('result-title').innerText = `#${rank} - ${levelObj.name}`;
+            document.getElementById('result-id').innerText = `Level ID: ${levelObj.levelId}`;
+            document.getElementById('result-target-pct').innerText = `${currentStep}%`;
+            document.getElementById('roulette-result').classList.remove('hidden');
+        }
+
+        function handleRouletteAction(action) {
+            if (!selectedRank) return;
+            const levelObj = LEVELS_DATA[selectedRank - 1];
+
+            if (action === 'skipped') {
+                if (skipsLeft <= 0) return;
+                skipsLeft--;
+            }
+
+            rouletteHistory.push({
+                rank: selectedRank,
+                name: levelObj.name,
+                id: levelObj.levelId,
+                pct: currentStep,
+                status: action
+            });
+
+            availableRanks = availableRanks.filter(r => r !== selectedRank);
+            selectedRank = null;
+            document.getElementById('roulette-result').classList.add('hidden');
+
+            if (availableRanks.length === 0) {
+                finishRoulette(true);
+            } else {
+                currentStep++;
+                updateRouletteUI();
+                drawWheel();
+            }
+        }
+
+        function updateRouletteUI() {
+            document.getElementById('roulette-step').innerText = `${currentStep}%`;
+            document.getElementById('roulette-skips').innerText = `${skipsLeft} / 3`;
+            document.getElementById('skip-count-btn').innerText = `${skipsLeft} rest.`;
+            document.getElementById('skip-btn').disabled = skipsLeft <= 0;
+        }
+
+        function surrenderRoulette() {
+            finishRoulette(false);
+        }
+
+        function finishRoulette(completed) {
+            document.getElementById('roulette-game-area').classList.add('hidden');
+            const summary = document.getElementById('roulette-summary');
+            summary.classList.remove('hidden');
+
+            const header = document.getElementById('summary-header');
+            if (completed) {
+                header.className = 'p-6 bg-green-950/60 border border-green-500 rounded-xl text-center';
+                header.innerHTML = `
+                    <h3 class="text-2xl font-black text-white">🎉 ¡FELICIDADES!</h3>
+                    <p class="text-green-400 text-sm mt-1">Has completado con éxito la Ruleta de la Salano Demonlist.</p>
+                `;
+            } else {
+                header.className = 'p-6 bg-red-950/60 border border-red-800 rounded-xl text-center';
+                header.innerHTML = `
+                    <h3 class="text-2xl font-black text-white">🏳️ Te has rendido</h3>
+                    <p class="text-red-400 text-sm mt-1">Llegaste hasta el nivel con meta de <span class="font-bold">${currentStep}%</span>.</p>
+                `;
+            }
+
+            const hList = document.getElementById('summary-history-list');
+            hList.innerHTML = rouletteHistory.map(item => `
+                <div class="flex justify-between items-center p-2.5 bg-gray-900 rounded-lg border border-gray-800 text-xs">
+                    <div>
+                        <span class="font-bold text-green-400">#${item.rank} ${item.name}</span>
+                        <span class="text-gray-500 text-[10px] ml-2">(ID: ${item.id})</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-400">Meta: ${item.pct}%</span>
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold ${item.status==='completed'?'bg-green-950 text-green-400':'bg-yellow-950 text-yellow-400'}">
+                            ${item.status==='completed'?'Completado':'Saltado'}
+                        </span>
+                    </div>
+                </div>
+            `).join('');
+
+            if (availableRanks.length > 0) {
+                document.getElementById('summary-remaining').classList.remove('hidden');
+                document.getElementById('summary-remaining-list').innerHTML = availableRanks.map(r => `
+                    <span class="bg-gray-950 px-2 py-1 rounded border border-gray-800">#${r} (${LEVELS_DATA[r-1].name})</span>
+                `).join('');
+            } else {
+                document.getElementById('summary-remaining').classList.add('hidden');
+            }
+        }
+
+        function resetRoulette() {
+            availableRanks = Array.from({ length: 32 }, (_, i) => i + 1);
+            currentStep = 1;
+            skipsLeft = 3;
+            rouletteHistory = [];
+            selectedRank = null;
+            currentAngle = 0;
+
+            document.getElementById('roulette-summary').classList.add('hidden');
+            document.getElementById('roulette-game-area').classList.remove('hidden');
+            document.getElementById('roulette-result').classList.add('hidden');
+
+            updateRouletteUI();
+            drawWheel();
+        }
+
+        // ==========================================
+        // CHATBOT INTERACTIVO IA
+        // ==========================================
+        function toggleChat() {
+            const modal = document.getElementById('chat-modal');
+            modal.classList.toggle('hidden');
+        }
+
+        function sendChatMessage() {
+            const input = document.getElementById('chat-input');
+            const text = input.value.trim();
+            if (!text) return;
+
+            const msgs = document.getElementById('chat-messages');
+            
+            // Mensaje usuario
+            const userDiv = document.createElement('div');
+            userDiv.className = 'bg-green-700 text-white p-2.5 rounded-xl rounded-br-none max-w-[85%] ml-auto text-xs';
+            userDiv.innerText = text;
+            msgs.appendChild(userDiv);
+            input.value = '';
+
+            // Respuesta IA
+            setTimeout(() => {
+                const aiDiv = document.createElement('div');
+                aiDiv.className = 'bg-gray-900 border border-gray-800 text-gray-300 p-2.5 rounded-xl rounded-bl-none max-w-[88%] text-xs';
+                
+                const lower = text.toLowerCase();
+                if (lower.includes('top 1') || lower.includes('mas dificil')) {
+                    aiDiv.innerText = `El nivel #1 de la Salano Demonlist es '${LEVELS_DATA[0].name}' creado por ${LEVELS_DATA[0].creators.join(', ')}.`;
+                } else if (lower.includes('integrante') || lower.includes('miembro') || lower.includes('grupo')) {
+                    aiDiv.innerText = `El grupo Salano está integrado por ${GROUP_MEMBERS.length} miembros, incluidos L0qra, Luz, Wox y AnormalNPC.`;
+                } else if (lower.includes('nivel') || lower.includes('cuantos')) {
+                    aiDiv.innerText = `Actualmente hay ${LEVELS_DATA.length} niveles registrados en la Demonlist.`;
+                } else {
+                    aiDiv.innerText = `Como asistente de la Salano Demonlist, puedo responderte sobre los 32 niveles, el top de jugadores y la lista de creadores. ¡Pregúntame lo que quieras!`;
+                }
+                msgs.appendChild(aiDiv);
+                msgs.scrollTop = msgs.scrollHeight;
+            }, 500);
+
+            msgs.scrollTop = msgs.scrollHeight;
+        }
+
+        // ==========================================
+        // NAVEGACIÓN Y CAMBIO DE PESTAÑAS
+        // ==========================================
+        function switchTab(tabId) {
+            const tabs = ['list', 'roulette', 'points', 'creators', 'members'];
+            tabs.forEach(t => {
+                const tabElem = document.getElementById(`tab-${t}`);
+                const navBtn = document.getElementById(`nav-${t}`);
+                if (t === tabId) {
+                    tabElem.classList.remove('hidden');
+                    navBtn.className = 'px-4 py-2 rounded-lg transition-all flex items-center gap-2 text-green-400 bg-green-950/50 border border-green-800/50 shadow-sm';
+                } else {
+                    tabElem.classList.add('hidden');
+                    navBtn.className = 'px-4 py-2 rounded-lg transition-all flex items-center gap-2 text-gray-400 hover:text-gray-200 hover:bg-gray-900';
+                }
+            });
+
+            if (tabId === 'roulette') {
+                drawWheel();
+            }
+        }
+
+        // Inicialización al cargar la página
+        window.addEventListener('DOMContentLoaded', () => {
+            drawTreeLogo();
+            renderLevels();
+            renderLeaderboards();
+            renderMembers();
+            drawWheel();
+        });
+    </script>
+</body>
+</html>
